@@ -1,27 +1,276 @@
 @import "tailwindcss";
 @import "@fortawesome/fontawesome-svg-core/styles.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* class-based dark mode: <html class="dark"> */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --animate-fade-in: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-up: slideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-dot: dot 1.2s ease-in-out infinite;
+  --animate-shimmer: shimmer 3s linear infinite;
+  --animate-pulse-glow: pulseGlow 2.5s ease-in-out infinite;
+  --animate-step-fade: stepFade 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Default Nebula Theme */
+  --theme-primary: 99, 102, 241;       /* Indigo 500 */
+  --theme-secondary: 139, 92, 246;     /* Violet 500 */
+  --theme-accent: 6, 182, 212;         /* Cyan 500 */
+  --theme-glow: rgba(99, 102, 241, 0.35);
+  --aurora-1: rgba(99, 102, 241, 0.28);
+  --aurora-2: rgba(16, 185, 129, 0.18);
+  --aurora-3: rgba(168, 85, 247, 0.22);
+}
+
+[data-theme="emerald"] {
+  --theme-primary: 16, 185, 129;       /* Emerald 500 */
+  --theme-secondary: 20, 184, 166;     /* Teal 500 */
+  --theme-accent: 52, 211, 153;        /* Mint 400 */
+  --theme-glow: rgba(16, 185, 129, 0.35);
+  --aurora-1: rgba(16, 185, 129, 0.32);
+  --aurora-2: rgba(6, 182, 212, 0.22);
+  --aurora-3: rgba(13, 148, 136, 0.25);
+}
+
+[data-theme="sunset"] {
+  --theme-primary: 249, 115, 22;       /* Orange 500 */
+  --theme-secondary: 244, 63, 94;      /* Rose 500 */
+  --theme-accent: 234, 179, 8;         /* Amber 500 */
+  --theme-glow: rgba(249, 115, 22, 0.35);
+  --aurora-1: rgba(249, 115, 22, 0.30);
+  --aurora-2: rgba(244, 63, 94, 0.24);
+  --aurora-3: rgba(168, 85, 247, 0.20);
+}
+
+[data-theme="cyber"] {
+  --theme-primary: 168, 85, 247;      /* Purple 500 */
+  --theme-secondary: 236, 72, 153;    /* Pink 500 */
+  --theme-accent: 59, 130, 246;       /* Blue 500 */
+  --theme-glow: rgba(168, 85, 247, 0.35);
+  --aurora-1: rgba(168, 85, 247, 0.32);
+  --aurora-2: rgba(236, 72, 153, 0.24);
+  --aurora-3: rgba(59, 130, 246, 0.22);
+}
+
+html,
+body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* =========================================================================
+   Smooth Circular Filling View Transition for Light / Dark Mode Toggle
+   ========================================================================= */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 99999;
+}
+
+/* Fallback circle ripple animation */
+@keyframes circleFillExpand {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 1;
+  }
+  85% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.98;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.circle-fill-ripple {
+  position: fixed;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 99998;
+  animation: circleFillExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes stepFade {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(0, -22px, 0) scale(1.05); }
+}
+
+@keyframes dot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+  40%           { transform: translateY(-6px); opacity: 1; }
+}
+
+@keyframes shimmer {
+  to { background-position: 200% center; }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.8; filter: drop-shadow(0 0 12px var(--theme-glow)); }
+  50%      { opacity: 1; filter: drop-shadow(0 0 24px var(--theme-glow)); }
+}
+
+@keyframes skeletonWave {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes beamCursor {
+  0%, 100% { opacity: 1; transform: scaleY(1); }
+  50%      { opacity: 0.2; transform: scaleY(0.85); }
+}
+
+@keyframes radarSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Aurora background blobs with theme dynamic colors */
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(110px);
+  pointer-events: none;
+  animation: float 9s ease-in-out infinite;
+  transition: background-color 0.5s ease;
+}
+
+.aurora-blob-1 { background-color: var(--aurora-1); }
+.aurora-blob-2 { background-color: var(--aurora-2); }
+.aurora-blob-3 { background-color: var(--aurora-3); }
+
+/* Dotted grid */
+.bg-grid {
+  background-image: radial-gradient(rgba(var(--theme-primary), 0.16) 1.2px, transparent 1.2px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
+  transition: background-image 0.4s ease;
+}
+
+/* Glass surfaces */
+.glass {
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.04);
+}
+.dark .glass {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.25);
+}
+
+.glass-dropdown {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+.dark .glass-dropdown {
+  background: rgba(15, 23, 42, 0.90);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+/* Dynamic Gradient Text */
+.gradient-text {
+  background: linear-gradient(90deg, rgb(var(--theme-primary)), rgb(var(--theme-secondary)), rgb(var(--theme-accent)), rgb(var(--theme-primary)));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+
+/* Shimmer Skeleton Line */
+.skeleton-line {
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.12) 0%,
+    rgba(var(--theme-primary), 0.22) 50%,
+    rgba(148, 163, 184, 0.12) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeletonWave 2s infinite ease-in-out;
+  border-radius: 9999px;
+}
+
+.dark .skeleton-line {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.6) 0%,
+    rgba(var(--theme-primary), 0.3) 50%,
+    rgba(30, 41, 59, 0.6) 100%
+  );
+  background-size: 200% 100%;
+}
+
+/* Typing Beam Cursor */
+.typing-beam {
+  display: inline-block;
+  width: 2.5px;
+  height: 1.15em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 2px;
+  background: rgb(var(--theme-primary));
+  box-shadow: 0 0 10px rgba(var(--theme-primary), 0.85);
+  animation: beamCursor 0.9s ease-in-out infinite;
+}
+
+/* Radar spinner */
+.radar-spin {
+  animation: radarSpin 1.6s linear infinite;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.26);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

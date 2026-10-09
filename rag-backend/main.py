@@ -15,7 +15,7 @@ rag_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
 text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
 
-file_path = "./database.pdf"
+file_path = "database.pdf"
 
 loader = DoclingLoader(file_path=file_path)
 docs = loader.load()
