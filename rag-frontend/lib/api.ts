@@ -7,18 +7,45 @@ export interface BackendResponse {
   latencyMs: number;
 }
 
-export function extractSources(data: any): SourceItem[] {
+interface RawSourceObject {
+  id?: string;
+  title?: string;
+  source?: string;
+  filename?: string;
+  content?: string;
+  page_content?: string;
+  text?: string;
+  snippet?: string;
+  score?: number;
+  similarity?: number;
+  relevance?: number;
+  url?: string;
+  source_type?: string;
+  type?: string;
+  metadata?: {
+    title?: string;
+    url?: string;
+    source_type?: string;
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export function extractSources(data: unknown): SourceItem[] {
+  if (!isRecord(data)) return [];
   const raw =
-    data?.sources ||
-    data?.context ||
-    data?.documents ||
-    data?.retrieved_docs ||
-    data?.source_documents ||
+    data.sources ??
+    data.context ??
+    data.documents ??
+    data.retrieved_docs ??
+    data.source_documents ??
     [];
 
   if (!Array.isArray(raw)) return [];
 
-  return raw.map((item: any, i: number) => {
+  return raw.map((item: unknown, i: number) => {
     if (typeof item === "string") {
       return {
         id: `src-${Date.now()}-${i}`,
@@ -27,18 +54,19 @@ export function extractSources(data: any): SourceItem[] {
         sourceType: "Pinecone Vector Index",
       };
     }
+    const src = (isRecord(item) ? item : {}) as RawSourceObject;
     return {
-      id: item.id || `src-${Date.now()}-${i}`,
+      id: src.id || `src-${Date.now()}-${i}`,
       title:
-        item.title ||
-        item.metadata?.title ||
-        item.source ||
-        item.filename ||
+        src.title ||
+        src.metadata?.title ||
+        src.source ||
+        src.filename ||
         `Retrieved Reference #${i + 1}`,
-      content: item.content || item.page_content || item.text || item.snippet || "",
-      score: item.score ?? item.similarity ?? item.relevance ?? undefined,
-      url: item.url || item.metadata?.url || undefined,
-      sourceType: item.source_type || item.type || item.metadata?.source_type || "Pinecone DB",
+      content: src.content || src.page_content || src.text || src.snippet || "",
+      score: src.score ?? src.similarity ?? src.relevance ?? undefined,
+      url: src.url || src.metadata?.url || undefined,
+      sourceType: src.source_type || src.type || src.metadata?.source_type || "Pinecone DB",
     };
   });
 }

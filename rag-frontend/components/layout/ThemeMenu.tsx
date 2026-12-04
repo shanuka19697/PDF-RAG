@@ -2,7 +2,7 @@
 
 import { useRef, useEffect } from "react";
 import { Check, Sun, Moon, Palette } from "lucide-react";
-import { ThemeKey, ThemeConfig } from "@/types/theme";
+import { ThemeKey } from "@/types/theme";
 import { THEMES } from "@/lib/constants";
 
 interface ThemeMenuProps {

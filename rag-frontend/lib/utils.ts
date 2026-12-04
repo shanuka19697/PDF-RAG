@@ -69,7 +69,7 @@ export function exportChatToMarkdown(messages: Message[], threadId: string): voi
 
       if (m.sources && m.sources.length > 0) {
         block += `\n**Retrieved Citations:**\n`;
-        m.sources.forEach((s, idx) => {
+        m.sources.forEach((s) => {
           const score = s.score !== undefined ? ` (${Math.round(s.score > 1 ? s.score : s.score * 100)}% match)` : "";
           block += `- **${s.title}**${score}\n`;
           if (s.content) block += `  > ${s.content.replace(/\n/g, " ")}\n`;

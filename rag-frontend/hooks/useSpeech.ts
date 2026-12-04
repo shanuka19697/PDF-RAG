@@ -1,10 +1,39 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { cleanMarkdownForSpeech } from "@/lib/utils";
 
+interface SpeechRecognitionResultEvent {
+  results?: {
+    [index: number]: {
+      [index: number]: {
+        transcript?: string;
+      };
+    };
+  };
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
+  onerror: ((err: unknown) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+interface WindowWithSpeech extends Window {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+}
+
 export function useSpeech() {
   const [isListening, setIsListening] = useState<boolean>(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   // Stop any active speech on unmount
   useEffect(() => {
@@ -19,8 +48,8 @@ export function useSpeech() {
   const toggleSpeechRecognition = useCallback((onResult: (text: string) => void) => {
     if (typeof window === "undefined") return;
 
-    const SR =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const win = window as WindowWithSpeech;
+    const SR = win.SpeechRecognition || win.webkitSpeechRecognition;
 
     if (!SR) {
       alert("Speech recognition is not supported in this browser. Please use Chrome, Edge, or Safari.");
@@ -40,13 +69,13 @@ export function useSpeech() {
       recognition.lang = "en-US";
 
       recognition.onstart = () => setIsListening(true);
-      recognition.onresult = (event: any) => {
+      recognition.onresult = (event: SpeechRecognitionResultEvent) => {
         const transcript = event.results?.[0]?.[0]?.transcript;
         if (transcript) {
           onResult(transcript);
         }
       };
-      recognition.onerror = (err: any) => {
+      recognition.onerror = (err: unknown) => {
         console.warn("Speech recognition error:", err);
         setIsListening(false);
       };

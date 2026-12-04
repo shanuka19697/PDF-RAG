@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import { ThemeKey, ThemeConfig } from "@/types/theme";
 import { THEMES, STORAGE_KEYS } from "@/lib/constants";
+
+const emptySubscribe = () => () => {};
 
 interface CircleRippleState {
   active: boolean;
@@ -13,7 +15,11 @@ interface CircleRippleState {
 export function useTheme() {
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [theme, setTheme] = useState<ThemeKey>("nebula");
-  const [isMounted, setIsMounted] = useState<boolean>(false);
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const [circleRipple, setCircleRipple] = useState<CircleRippleState>({
     active: false,
     x: 0,
@@ -26,24 +32,25 @@ export function useTheme() {
 
   // Hydrate theme and dark mode from localStorage on mount
   useEffect(() => {
-    setIsMounted(true);
-    try {
-      const savedDark = localStorage.getItem(STORAGE_KEYS.DARK_MODE);
-      if (savedDark !== null) {
-        setDarkMode(JSON.parse(savedDark));
-      } else {
-        // Default to dark mode or system preference
-        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        setDarkMode(prefersDark);
-      }
+    const id = requestAnimationFrame(() => {
+      try {
+        const savedDark = localStorage.getItem(STORAGE_KEYS.DARK_MODE);
+        if (savedDark !== null) {
+          setDarkMode(JSON.parse(savedDark));
+        } else {
+          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          setDarkMode(prefersDark);
+        }
 
-      const savedTheme = localStorage.getItem(STORAGE_KEYS.ACTIVE_THEME) as ThemeKey;
-      if (savedTheme && THEMES.some((t) => t.id === savedTheme)) {
-        setTheme(savedTheme);
+        const savedTheme = localStorage.getItem(STORAGE_KEYS.ACTIVE_THEME) as ThemeKey;
+        if (savedTheme && THEMES.some((t) => t.id === savedTheme)) {
+          setTheme(savedTheme);
+        }
+      } catch (e) {
+        console.warn("Could not read theme settings from localStorage:", e);
       }
-    } catch (e) {
-      console.warn("Could not read theme settings from localStorage:", e);
-    }
+    });
+    return () => cancelAnimationFrame(id);
   }, []);
 
   // Sync DOM with dark mode and theme

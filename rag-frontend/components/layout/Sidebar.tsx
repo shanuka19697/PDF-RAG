@@ -5,13 +5,9 @@ import {
   MessageSquare,
   Trash2,
   Database,
-  Server,
   Shield,
   Layers,
   ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  BookOpen,
 } from "lucide-react";
 import { ChatSession } from "@/types/chat";
 import { ThemeConfig } from "@/types/theme";

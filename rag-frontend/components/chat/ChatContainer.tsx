@@ -34,17 +34,14 @@ export function ChatContainer({
   onSendPrompt,
 }: ChatContainerProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [showSuggestions, setShowSuggestions] = useState(true);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState(false);
   const [showScrollDown, setShowScrollDown] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(true);
 
-  // Hide suggestions if user has sent more than 2 messages
-  useEffect(() => {
-    if (messages.length > 2) setShowSuggestions(false);
-  }, [messages.length]);
+  const showSuggestions = !dismissedSuggestions && messages.length <= 2;
 
   const scrollToBottom = useCallback((smooth = true) => {
     endRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
@@ -93,7 +90,7 @@ export function ChatContainer({
         {showSuggestions && (
           <HeroSuggestions
             onSelectPrompt={onSendPrompt}
-            onDismiss={() => setShowSuggestions(false)}
+            onDismiss={() => setDismissedSuggestions(true)}
             isLoading={isLoading}
           />
         )}

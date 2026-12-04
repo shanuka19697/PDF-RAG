@@ -16,7 +16,7 @@ export function TypewriterText({
   onTyping,
   onDone,
 }: TypewriterTextProps) {
-  const [displayed, setDisplayed] = useState(isNew ? "" : text);
+  const [displayed, setDisplayed] = useState("");
   const [typing, setTyping] = useState(isNew);
 
   const onTypingRef = useRef(onTyping);
@@ -29,8 +29,6 @@ export function TypewriterText({
 
   useEffect(() => {
     if (!isNew) {
-      setDisplayed(text);
-      setTyping(false);
       return;
     }
 
@@ -93,14 +91,17 @@ export function TypewriterText({
     onDoneRef.current?.();
   };
 
+  const isActivelyTyping = isNew && typing;
+  const shownText = isActivelyTyping ? displayed : text;
+
   return (
     <div
       className="relative select-text"
-      title={typing ? "Click to reveal complete answer instantly" : undefined}
-      onClick={typing ? handleRevealAll : undefined}
+      title={isActivelyTyping ? "Click to reveal complete answer instantly" : undefined}
+      onClick={isActivelyTyping ? handleRevealAll : undefined}
     >
-      <MarkdownRenderer content={displayed} />
-      {typing && (
+      <MarkdownRenderer content={shownText} />
+      {isActivelyTyping && (
         <span className="typing-beam" title="Streaming response…" />
       )}
     </div>

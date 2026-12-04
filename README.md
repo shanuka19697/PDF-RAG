@@ -119,17 +119,20 @@ RAG v1.0/
 
 ### 1. Configure Environment Variables
 
-Create a `.env` file in the repository root (`RAG v1.0/.env`):
+Copy `.env.example` to `.env` in the repository root (`RAG v1.0/.env`) and fill in your credentials:
 
 ```env
 OPENAI_API_KEY=sk-...
 PINECONE_API_KEY=pcsk_...
 
+# Optional: Comma-separated CORS origins (defaults to http://localhost:3000)
+ALLOWED_ORIGINS=http://localhost:3000
+
 # Optional: LangSmith observability
-LANGSMITH_TRACING=true
+LANGSMITH_TRACING=false
 LANGSMITH_ENDPOINT=https://api.smith.langchain.com
 LANGSMITH_PROJECT=agentic-rag
-LANGSMITH_API_KEY=lsv2_...
+LANGSMITH_API_KEY=
 ```
 
 Configure the frontend endpoint in `rag-frontend/.env.local`:
@@ -180,15 +183,19 @@ cd rag-backend
 python main.py
 ```
 
-> **Note:** Check the embedding dimensions and target `namespace` in `rag-backend/main.py` before running ingestion (see [Known Configuration Notes](#known-configuration-notes)).
+> **Note:** `rag-backend/main.py` targets `database.pdf` → namespace `database-v1.0` with `dimensions=1024`. Adjust `ingest_pdf(file_path, namespace)` if indexing additional PDFs.
 
 ---
 
 ## API Reference
 
+### `GET /health`
+
+Returns service liveness status (`{"status": "ok"}`).
+
 ### `POST /query`
 
-Routes a user question through the LangGraph ReAct agent using the specified `thread_id` for session memory.
+Routes a user question through the LangGraph ReAct agent using the specified `thread_id` for session memory and returns the synthesized answer plus retrieved vector citations.
 
 #### Request Body
 ```json
@@ -207,7 +214,16 @@ Routes a user question through the LangGraph ReAct agent using the specified `th
 ```json
 {
   "question": "Explain the TCP 3-way handshake.",
-  "answer": "1. **SYN**: The client sends a segment with the SYN flag set..."
+  "answer": "1. **SYN**: The client sends a segment with the SYN flag set...",
+  "sources": [
+    {
+      "id": "src-1",
+      "title": "networking.pdf (p. 42)",
+      "content": "Retrieved chunk excerpt...",
+      "score": 0.8742,
+      "source_type": "Networking Notes"
+    }
+  ]
 }
 ```
 
@@ -223,16 +239,10 @@ curl -X POST http://localhost:8000/query \
 
 ## Known Configuration Notes
 
-The following items are documented directly from the current codebase (`rag-backend/`) and architecture diagram:
-
-1. **`database_retrieve_context` Target Store (`rag-backend/tot_rag.py`, line 44)**  
-   As highlighted in the architecture diagram, `database_retrieve_context` currently queries `networking_vector_store` instead of `database_vector_store`. Update line 44 in `rag-backend/tot_rag.py` to query `database_vector_store` before relying on database-specific retrieval.
-2. **Embedding Dimensions (`rag-backend/main.py` vs `tot_rag.py`)**  
-   `tot_rag.py` and `rag.py` configure `OpenAIEmbeddings(model="text-embedding-3-large", dimensions=1024)`, whereas `main.py` sets `dimensions=3072`. Ensure `main.py` matches your Pinecone index's configured vector dimension (`1024`).
-3. **Networking Namespace Spelling (`tot_rag.py` & `rag.py`)**  
-   Both backend modules reference the Pinecone namespace as `"netwoking-v1.1"` (omitting the first `r`), while the architecture diagram displays `networking-v1.1`. Ensure the string in code matches the actual namespace populated in Pinecone.
-4. **Source Citations Payload**  
-   `rag-frontend/lib/api.ts` already parses `sources` / `context` / `documents` fields for the `SourcesDrawer` UI, while `tot_rag.py`'s `QueryResponse` currently returns `question` and `answer` only.
+- **Networking Namespace Spelling (`tot_rag.py` & `rag.py`):**  
+  Both backend modules reference the Pinecone namespace as `"netwoking-v1.1"` (omitting the first `r`) to match the existing populated Pinecone namespace, whereas the architecture diagram labels it `networking-v1.1`.
+- **Legacy Prototype (`rag-backend/rag.py`):**  
+  `rag.py` is the earlier single-tool Networking prototype targeting `index_name="netwoking-v1"`. Use `tot_rag.py` for the active multi-domain service.
 
 ---
 

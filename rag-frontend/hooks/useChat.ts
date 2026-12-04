@@ -1,57 +1,105 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } from "react";
 import { Message, ChatSession, FeedbackType } from "@/types/chat";
 import { INITIAL_MESSAGES, STORAGE_KEYS, API_URL } from "@/lib/constants";
 import { queryRAGBackend } from "@/lib/api";
 import { formatTime, generateSessionId, exportChatToMarkdown } from "@/lib/utils";
 
+const emptySubscribe = () => () => {};
+
+function upsertSession(
+  prevSessions: ChatSession[],
+  threadId: string,
+  messages: Message[]
+): ChatSession[] {
+  const firstUserMsg = messages.find((m) => m.sender === "user");
+  const title = firstUserMsg
+    ? firstUserMsg.text.slice(0, 32) + (firstUserMsg.text.length > 32 ? "…" : "")
+    : "New Discussion";
+
+  const normalizedMessages = messages.map((m) => ({ ...m, isNew: false }));
+  const existingIndex = prevSessions.findIndex((s) => s.id === threadId);
+
+  if (existingIndex >= 0) {
+    const updated = [...prevSessions];
+    updated[existingIndex] = {
+      ...updated[existingIndex],
+      title: title || updated[existingIndex].title,
+      messages: normalizedMessages,
+    };
+    return updated;
+  }
+
+  return [
+    {
+      id: threadId,
+      title,
+      createdAt: formatTime(),
+      messages: normalizedMessages,
+    },
+    ...prevSessions,
+  ];
+}
+
 export function useChat() {
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
   const [threadId, setThreadId] = useState<string>("session_user_1");
-  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [savedSessions, setSavedSessions] = useState<ChatSession[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingStep, setLoadingStep] = useState<number>(0);
-  const [isMounted, setIsMounted] = useState<boolean>(false);
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Load chat state from localStorage
+  // Load chat state from localStorage after hydration
   useEffect(() => {
-    setIsMounted(true);
-    try {
-      const savedThread = localStorage.getItem(STORAGE_KEYS.CURRENT_SESSION_ID);
-      const activeId = savedThread || generateSessionId();
-      setThreadId(activeId);
-      if (!savedThread) {
-        localStorage.setItem(STORAGE_KEYS.CURRENT_SESSION_ID, activeId);
-      }
-
-      const savedSessions = localStorage.getItem(STORAGE_KEYS.SESSIONS);
-      if (savedSessions) {
-        const parsed = JSON.parse(savedSessions);
-        if (Array.isArray(parsed)) {
-          setSessions(parsed);
+    const id = requestAnimationFrame(() => {
+      try {
+        const savedThread = localStorage.getItem(STORAGE_KEYS.CURRENT_SESSION_ID);
+        const activeId = savedThread || generateSessionId();
+        setThreadId(activeId);
+        if (!savedThread) {
+          localStorage.setItem(STORAGE_KEYS.CURRENT_SESSION_ID, activeId);
         }
-      }
 
-      const savedMessages = localStorage.getItem(STORAGE_KEYS.MESSAGES);
-      if (savedMessages) {
-        const parsed = JSON.parse(savedMessages);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setMessages(parsed.map((m: Message) => ({ ...m, isNew: false })));
+        const storedSessions = localStorage.getItem(STORAGE_KEYS.SESSIONS);
+        if (storedSessions) {
+          const parsed = JSON.parse(storedSessions);
+          if (Array.isArray(parsed)) {
+            setSavedSessions(parsed);
+          }
         }
-      }
 
-      const savedSidebar = localStorage.getItem(STORAGE_KEYS.SIDEBAR_OPEN);
-      if (savedSidebar !== null) {
-        setSidebarOpen(JSON.parse(savedSidebar));
+        const savedMessages = localStorage.getItem(STORAGE_KEYS.MESSAGES);
+        if (savedMessages) {
+          const parsed = JSON.parse(savedMessages);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setMessages(parsed.map((m: Message) => ({ ...m, isNew: false })));
+          }
+        }
+
+        const savedSidebar = localStorage.getItem(STORAGE_KEYS.SIDEBAR_OPEN);
+        if (savedSidebar !== null) {
+          setSidebarOpen(JSON.parse(savedSidebar));
+        }
+      } catch (e) {
+        console.warn("Could not load chat history from localStorage:", e);
       }
-    } catch (e) {
-      console.warn("Could not load chat history from localStorage:", e);
-    }
+    });
+    return () => cancelAnimationFrame(id);
   }, []);
 
-  // Save messages to localStorage and update session title
+  const sessions = useMemo(
+    () =>
+      isMounted ? upsertSession(savedSessions, threadId, messages).slice(0, 30) : savedSessions,
+    [savedSessions, threadId, messages, isMounted]
+  );
+
+  // Save messages and session list to localStorage
   useEffect(() => {
     if (!isMounted) return;
     try {
@@ -60,47 +108,11 @@ export function useChat() {
         JSON.stringify(messages.map((m) => ({ ...m, isNew: false })))
       );
       localStorage.setItem(STORAGE_KEYS.CURRENT_SESSION_ID, threadId);
-
-      // Upsert current session in sessions list
-      setSessions((prevSessions) => {
-        const firstUserMsg = messages.find((m) => m.sender === "user");
-        const title = firstUserMsg
-          ? firstUserMsg.text.slice(0, 32) + (firstUserMsg.text.length > 32 ? "…" : "")
-          : "New Discussion";
-
-        const existingIndex = prevSessions.findIndex((s) => s.id === threadId);
-        let updated: ChatSession[];
-
-        if (existingIndex >= 0) {
-          updated = [...prevSessions];
-          updated[existingIndex] = {
-            ...updated[existingIndex],
-            title: title || updated[existingIndex].title,
-            messages: messages.map((m) => ({ ...m, isNew: false })),
-          };
-        } else {
-          updated = [
-            {
-              id: threadId,
-              title,
-              createdAt: formatTime(),
-              messages: messages.map((m) => ({ ...m, isNew: false })),
-            },
-            ...prevSessions,
-          ];
-        }
-
-        try {
-          localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(updated.slice(0, 30)));
-        } catch {
-          // ignore storage quota
-        }
-        return updated;
-      });
+      localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
     } catch (e) {
       console.warn("Could not persist messages:", e);
     }
-  }, [messages, threadId, isMounted]);
+  }, [messages, threadId, sessions, isMounted]);
 
   // Save sidebar preference
   useEffect(() => {
@@ -114,10 +126,7 @@ export function useChat() {
 
   // Multi-step progress animation ticker
   useEffect(() => {
-    if (!isLoading) {
-      setLoadingStep(0);
-      return;
-    }
+    if (!isLoading) return;
     const interval = setInterval(() => {
       setLoadingStep((s) => Math.min(s + 1, 3));
     }, 1250);
@@ -144,6 +153,7 @@ export function useChat() {
       ]);
 
       setIsLoading(true);
+      setLoadingStep(0);
       const controller = new AbortController();
       abortControllerRef.current = controller;
       const timeoutId = setTimeout(() => controller.abort(), 65000);
@@ -163,11 +173,13 @@ export function useChat() {
             latencyMs: response.latencyMs,
           },
         ]);
-      } catch (err: any) {
-        const isAbort = err?.name === "AbortError";
+      } catch (err: unknown) {
+        const isAbort = err instanceof Error && err.name === "AbortError";
         const errorText = isAbort
           ? "The query timed out after 60 seconds."
-          : err?.message || "Could not reach the RAG backend.";
+          : err instanceof Error
+            ? err.message
+            : "Could not reach the RAG backend.";
 
         setMessages((prev) => [
           ...prev,
@@ -183,6 +195,7 @@ export function useChat() {
         clearTimeout(timeoutId);
         abortControllerRef.current = null;
         setIsLoading(false);
+        setLoadingStep(0);
       }
     },
     [isLoading, threadId]
@@ -232,15 +245,17 @@ export function useChat() {
 
   // Start brand new session
   const startNewSession = useCallback(() => {
+    setSavedSessions(sessions);
     const newId = generateSessionId();
     setThreadId(newId);
     setMessages(INITIAL_MESSAGES);
-  }, []);
+  }, [sessions]);
 
   // Switch to an existing session from history
   const switchSession = useCallback(
     (sessionId: string) => {
       if (sessionId === threadId) return;
+      setSavedSessions(sessions);
       const target = sessions.find((s) => s.id === sessionId);
       if (target) {
         setThreadId(target.id);
@@ -253,7 +268,7 @@ export function useChat() {
   // Delete a session from history
   const deleteSession = useCallback(
     (sessionId: string) => {
-      setSessions((prev) => {
+      setSavedSessions((prev) => {
         const next = prev.filter((s) => s.id !== sessionId);
         try {
           localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(next));
@@ -263,10 +278,12 @@ export function useChat() {
         return next;
       });
       if (sessionId === threadId) {
-        startNewSession();
+        const newId = generateSessionId();
+        setThreadId(newId);
+        setMessages(INITIAL_MESSAGES);
       }
     },
-    [threadId, startNewSession]
+    [threadId]
   );
 
   // Export current session
